@@ -1696,6 +1696,8 @@ function switchProduct(idx) {
   updateIconAvailability();
   renderAlignRow();
   updatePreview();
+  // El link de la barra siempre es el del producto que se está viendo (también al cambiar de pestaña).
+  if (document.getElementById('page-editor').classList.contains('active')) setProductLink(state.sku ? state.sku.slug : PRODUCTS[idx].slug);
 }
 
 function tog(id, show) {
