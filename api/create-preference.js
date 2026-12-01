@@ -148,7 +148,9 @@ module.exports = async function handler(req, res) {
       id: item.product_slug || item.product_id || item.product_name,
       title: item._pendingFiles
         ? [item.product_name, item.variant && item.variant.color, item.variant && item.variant.size && 'Talle ' + item.variant.size].filter(Boolean).join(' · ')
-        : `${item.product_name} - "${item.design_text}"`,
+        : item.variant && item.variant.size
+          ? `${item.product_name} · Talle ${item.variant.size}`
+          : `${item.product_name} - "${item.design_text}"`,
       quantity: item.quantity,
       unit_price: item.unit_price / 100,
       currency_id: 'ARS',
@@ -389,7 +391,7 @@ async function getProductsBySlug(slugs, tenantId) {
 
   // El filtro por tenant_id es OBLIGATORIO: un tenant solo puede resolver
   // sus propios productos. Sin esto, dos tenants con el mismo slug se pisan.
-  const base = 'id, tenant_id, name, slug, price, units_per_set, unit_label, active';
+  const base = 'id, tenant_id, name, slug, price, units_per_set, unit_label, size_description, active';
   const query = cols => supabase
     .from('products')
     .select(cols)
@@ -574,11 +576,22 @@ async function buildOrderItems(cartItems, tenantId) {
         subtotal: item.qty * unitPrice,
       };
     }
+    // Indumentaria de stock (tienda.html): si el producto tiene talles en
+    // size_description ("Talles: S, M, L"), el talle es obligatorio y válido.
+    const sizes = productSizes(product);
+    let sizeVariant = null;
+    if (sizes.length) {
+      const size = cleanString(item.variant && item.variant.size, 10);
+      const ok = size && sizes.includes(size.toUpperCase());
+      if (!ok) throw new Error(`Elegí un talle válido para ${product.name}`);
+      sizeVariant = { size: size.toUpperCase() };
+    }
     return {
       product_id: product.id || null,
       product_slug: item.productSlug,
       product_name: cleanString(product.name, 120),
-      design_text: item.designText,
+      design_text: sizeVariant ? `Talle ${sizeVariant.size}` : item.designText,
+      ...(sizeVariant ? { variant: sizeVariant } : {}),
       design_font: item.font,
       design_text_color: '#000000',   // etiquetas: el texto va siempre en negro
       design_icon_index: Number.isInteger(item.iconIndex) && item.iconIndex >= 0 && item.iconIndex < 100 ? item.iconIndex : null,
@@ -593,6 +606,15 @@ async function buildOrderItems(cartItems, tenantId) {
       subtotal: item.qty * unitPrice,
     };
   });
+}
+
+// Talles desde size_description. Solo cuenta si dice "Talle(s)": así un
+// "50 ml" o "11 oz" de otros tenants no se toma como talle.
+// Misma regla que buyableSizes() de public/tienda.html.
+function productSizes(product) {
+  const m = String((product && product.size_description) || '').match(/talles?:?\s*(.+)$/i);
+  if (!m) return [];
+  return m[1].split(/[,/]/).map(s => s.trim().toUpperCase()).filter(Boolean);
 }
 
 function normalizeProductSlug(value) {

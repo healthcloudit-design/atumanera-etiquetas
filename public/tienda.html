@@ -45,6 +45,9 @@
   .pill{font-size:12.5px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--nav-fg);background:transparent;border:1px solid var(--nav-line);padding:7px 14px;border-radius:22px;cursor:pointer;transition:.15s;font-family:inherit;white-space:nowrap}
   .pill:hover{border-color:var(--accent)}
   .pill.on{background:var(--accent);color:var(--pill-on-fg);border-color:var(--accent)}
+  .sizes{display:flex;flex-wrap:wrap;gap:8px}
+  .sizes .pill{min-width:48px;color:var(--ink);border-color:var(--line);background:#fff}
+  .sizes .pill.on{background:var(--accent);border-color:var(--accent);color:var(--pill-on-fg)}
   .nores{text-align:center;color:var(--mut);padding:48px 20px;font-size:14px}
   /* Hero carrusel */
   .hero{position:relative;max-width:1180px;margin:20px auto 6px;border-radius:16px;overflow:hidden;aspect-ratio:16/6.6;background:var(--soft)}
@@ -127,6 +130,21 @@ const HANGER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
    (maison / atumanera). Cada tenant puede sobreescribir chrome, hero, banners,
    activar filtros y un tema oscuro sin tocar a los demás. */
 const SITECFG = {
+  goa: {
+    theme: 'dark',          // carbón + rojo GOA (secondary_color del tenant)
+    filters: true,          // filtro por categoría y talle
+    strictSizes: true,
+    vars: { '--pill-on-fg':'#ffffff' },   // texto blanco sobre el rojo      // el filtro usa solo los talles comprables ("Talles: ...")
+    placeholder: HANGER_SVG,
+    topbar: '<b>MERCH OFICIAL GOA</b> · Pagá con Mercado Pago',
+    topLinks: [],           // sin links muertos hasta tener WhatsApp/IG de GOA
+    marquee: 'GOA ARTES MARCIALES MIXTAS · MERCH OFICIAL · REMERAS · BUZOS · BERMUDAS · CALZAS · GUANTES · TIBIALES · ',
+    hero: [
+      { img:'hero1.jpg', h:'GOA ARTES MARCIALES MIXTAS', p:'Merch oficial para entrenar y para la calle.', cta:'Ver productos', cat:'' },
+      { img:'hero2.jpg', h:'INDUMENTARIA', p:'Remeras, buzos, bermudas de combate y calzas. Talles S a XXL.', cta:'Ver indumentaria', cat:'Remeras' },
+      { img:'hero3.jpg', h:'EQUIPAMIENTO', p:'Guantes de box y MMA, tibiales, vendas y bucales.', cta:'Ver equipamiento', cat:'Guantes' },
+    ],
+  },
   feciega: {
     theme: 'dark',
     filters: true,
@@ -163,6 +181,7 @@ function applyTheme(cfg){
   const t = THEMES[cfg && cfg.theme]; if(!t) return;
   const r = document.documentElement.style;
   for(const k in t) r.setProperty(k, t[k]);
+  for(const k in (cfg.vars||{})) r.setProperty(k, cfg.vars[k]);   // ajustes finos por tenant
 }
 // Hero y banners por defecto (perfumería): se usan si el tenant no define los suyos.
 const DEFAULT_HERO = [
@@ -177,6 +196,24 @@ function productSizes(p){
   const m = String(p.size_description||'').match(/talles?:?\s*(.+)$/i);
   const src = m ? m[1] : (p.size_description||'');
   return src.split(/[,/]/).map(s=>s.trim().toUpperCase()).filter(Boolean);
+}
+
+// Talles comprables: solo si size_description dice "Talle(s)" (misma regla que api/create-preference.js)
+function buyableSizes(p){
+  const m = String(p.size_description||'').match(/talles?:?\s*(.+)$/i);
+  return m ? m[1].split(/[,/]/).map(s=>s.trim().toUpperCase()).filter(Boolean) : [];
+}
+
+// Talles para el filtro: los tenants con strictSizes (goa) solo usan los comprables.
+function sizesFor(p){ return (SITECFG[slug]||{}).strictSizes ? buyableSizes(p) : productSizes(p); }
+// Orden de talle: XS…XXXL, después números (10 OZ, 12 OZ…), después el resto.
+const SIZE_RANK=['XXS','XS','S','M','L','XL','XXL','XXXL'];
+function sizeCmp(a,b){
+  const ra=SIZE_RANK.indexOf(a), rb=SIZE_RANK.indexOf(b);
+  if(ra>=0||rb>=0) return (ra<0?99:ra)-(rb<0?99:rb);
+  const na=parseFloat(a), nb=parseFloat(b);
+  if(!isNaN(na)&&!isNaN(nb)) return na-nb;
+  return a.localeCompare(b);
 }
 
 function $(id){return document.getElementById(id)}
@@ -212,7 +249,7 @@ function setFavicon(){
 function cardHTML(p,i){
   const img = p.image_url ? esc(p.image_url) : `/assets/${esc(slug)}/${esc(p.slug)}.jpg`;   // foto del panel o asset fijo
   const ph = (SITECFG[slug] && SITECFG[slug].placeholder) || BOTTLE_SVG;
-  const sizes = productSizes(p);
+  const sizes = sizesFor(p);
   return `<div class="card" data-cat="${esc(p.category||'')}" data-sizes="${esc(sizes.join(','))}" onclick="openCust(${i})">
     <div class="pimg"><div class="ph">${ph}</div><img src="${img}" alt="${esc(p.name)}" loading="lazy" onerror="this.style.display='none'"></div>
     <div class="pinfo">
@@ -226,7 +263,7 @@ function cardHTML(p,i){
 }
 
 // Orden preferido de categorías (las fragancias primero, como en las perfumerías).
-const CAT_ORDER = ['Conjuntos de Fútbol','Conjuntos Deportivos','Camperas de Gimnasia','Camperas Rompevientos','Fragancias Femeninas','Fragancias Masculinas','Fragancias para Niños','Agua de Colonia','Cuidado Bebés','Cuidado del Cabello','Cuidado Facial','Línea Patagonia','Cuidado Corporal','Cremas Corporales','Cuidado de Manos','Cuidado Solar','Lip Care','Cuidado Capilar','Aceites Esenciales','Aceites Cosmetológicos','Cream Oil','Aromatizantes de Ambiente','Difusores y Hornillo','Aroma para Tela y Cama','Aroma para el Auto','Lavado y Enjuague','Bienestar','Accesorios'];
+const CAT_ORDER = ['Remeras','Buzos','Bermudas','Calzas','Guantes','Tibiales','Vendas','Bucales','Conjuntos de Fútbol','Conjuntos Deportivos','Camperas de Gimnasia','Camperas Rompevientos','Fragancias Femeninas','Fragancias Masculinas','Fragancias para Niños','Agua de Colonia','Cuidado Bebés','Cuidado del Cabello','Cuidado Facial','Línea Patagonia','Cuidado Corporal','Cremas Corporales','Cuidado de Manos','Cuidado Solar','Lip Care','Cuidado Capilar','Aceites Esenciales','Aceites Cosmetológicos','Cream Oil','Aromatizantes de Ambiente','Difusores y Hornillo','Aroma para Tela y Cama','Aroma para el Auto','Lavado y Enjuague','Bienestar','Accesorios'];
 function catRank(c){ const i=CAT_ORDER.indexOf(c); return i<0?999:i; }
 
 function renderStore(){
@@ -241,7 +278,7 @@ function renderStore(){
   // Navegación: barra de filtros (tenants con cfg.filters) o nav de anclas por categoría.
   let nav = '';
   if (cats.length && cfg.filters) {
-    const sizes = [...new Set(PRODUCTS.flatMap(productSizes))].sort();
+    const sizes = [...new Set(PRODUCTS.flatMap(sizesFor))].sort(sizeCmp);
     nav = `<div class="filterbar">
       <div class="frow"><span class="flabel">Categoría</span>
         <button class="pill on" data-cat="">Todos</button>
@@ -352,11 +389,15 @@ function initHero(){
   if(slides.length>1) restart();
 }
 
-let custIdx=null, custQty=1;
-function openCust(i){ custIdx=i; custQty=1; const p=PRODUCTS[i];
+let custIdx=null, custQty=1, custSize=null;
+function openCust(i){ custIdx=i; custQty=1; custSize=null; const p=PRODUCTS[i];
+  const sizes=buyableSizes(p);
   $('custSheet').innerHTML=`<h3>${esc(p.name)}</h3><p class="muted" style="margin-top:2px">${money(p.price)}${p.size_description?' · '+esc(p.size_description):''}</p>
     ${p.description?`<p style="font-size:14px;line-height:1.5;margin-top:8px">${esc(p.description)}</p>`:''}
     ${p.notes?`<p style="font-size:13px;color:var(--mut);line-height:1.5;margin-top:8px">${esc(p.notes)}</p>`:''}
+    ${sizes.length?`<label>Talle</label>
+    <div class="sizes">${sizes.map(s=>`<button class="pill" data-sz="${esc(s)}" onclick="pickSize(this)">${esc(s)}</button>`).join('')}</div>
+    <div class="err" id="szErr"></div>`:''}
     <label>Cantidad</label>
     <div class="qty"><button onclick="chQty(-1)">−</button><strong id="qv">1</strong><button onclick="chQty(1)">+</button></div>
     <div style="display:flex;gap:8px;margin-top:18px">
@@ -364,9 +405,17 @@ function openCust(i){ custIdx=i; custQty=1; const p=PRODUCTS[i];
       <button class="btn block" onclick="addToCart()">Agregar</button></div>`;
   $('custModal').classList.add('show');
 }
-function chQty(d){ custQty=Math.max(1,Math.min(20,custQty+d)); $('qv').textContent=custQty; }
+function pickSize(b){ custSize=b.dataset.sz; document.querySelectorAll('#custSheet .sizes .pill').forEach(x=>x.classList.toggle('on',x===b)); const e=$('szErr'); if(e) e.textContent=''; }
+// Máximo 10 por línea: es el tope que acepta api/create-preference.js
+function chQty(d){ custQty=Math.max(1,Math.min(10,custQty+d)); $('qv').textContent=custQty; }
 function addToCart(){ const p=PRODUCTS[custIdx];
-  cart.push({ productSlug:p.slug, product:p.name, text:'', qty:custQty, unitPrice:p.price, price:p.price*custQty });
+  const needSize=buyableSizes(p).length>0;
+  if(needSize && !custSize){ $('szErr').textContent='Elegí el talle.'; return; }
+  const size=needSize?custSize:null;
+  // Mismo producto y talle → se suma a la línea existente (hasta 10)
+  const ex=cart.find(it=>it.productSlug===p.slug && (it.size||null)===size);
+  if(ex){ ex.qty=Math.min(10,ex.qty+custQty); ex.price=ex.unitPrice*ex.qty; }
+  else cart.push({ productSlug:p.slug, product:p.name+(size?' · Talle '+size:''), size, text:'', qty:custQty, unitPrice:p.price, price:p.price*custQty });
   closeModal('custModal'); updateCart(); toast('Agregado al carrito');
 }
 function updateCart(){ const count=cart.reduce((a,i)=>a+i.qty,0); const total=cart.reduce((a,i)=>a+i.price,0);
@@ -407,7 +456,7 @@ async function pay(){
   const shipping={ method };
   if(method==='andreani'){ shipping.zip=($('shipZip').value||'').trim(); shipping.province=($('shipProv').value||'').trim(); shipping.address=($('shipAddr').value||'').trim(); shipping.city=($('shipCity').value||'').trim();
     if(!/^\d{4}$/.test(shipping.zip)){ err.textContent='Ingresá un código postal válido (4 dígitos).'; return; } }
-  const cartItems=cart.map(it=>({ productSlug:it.productSlug, text:it.text, qty:it.qty }));
+  const cartItems=cart.map(it=>({ productSlug:it.productSlug, text:it.text, qty:it.qty, ...(it.size?{variant:{size:it.size}}:{}) }));
   $('payBtn').disabled=true; $('payBtn').textContent='Procesando…';
   try{
     const r=await fetch('/api/create-preference',{ method:'POST', headers:{'Content-Type':'application/json','X-Tenant':slug}, body:JSON.stringify({buyer,shipping,cartItems}) });
