@@ -1155,6 +1155,16 @@ async function renderSheet(p, cv) {
       ctx.strokeStyle = 'rgba(150,150,150,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([4,3]);
       ctx.strokeRect(x, ty, g.tileW, g.tileH);
       ctx.restore();
+      // Borde de color (termoadhesivas): el mismo que en la vista de una sola etiqueta.
+      if (p.hasBorderColor){
+        const bw = Math.max(1.5, g.tileH*0.05);
+        ctx.save();
+        ctx.strokeStyle = state.borderColor || '#00AEEF'; ctx.lineWidth = bw;
+        ctx.setLineDash([g.tileH*0.14, g.tileH*0.09]);
+        const ins = bw/2 + 1;   // pegado al borde de la etiqueta, fuera del margen del texto
+        ctx.strokeRect(x + ins, ty + ins, g.tileW - 2*ins, g.tileH - 2*ins);
+        ctx.restore();
+      }
       await drawLabel(ctx, {
         font: state.font || 'Noteworthy', text: state.text, color: '#000000',
         iconSrc: state.iconSrc, hasIcon, x, y: ty, w: g.tileW, h: g.tileH, pxPerCm: g.tileW/g.w
