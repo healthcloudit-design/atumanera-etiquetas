@@ -1379,7 +1379,10 @@ async function drawLabel(ctx, o){
   const { font, text, color='#000000', iconSrc, hasIcon, pxPerCm } = o;
   // Margen de seguridad: el contenido (texto + dibujito) nunca se acerca a menos de 2mm
   // del borde del área de impresión → trabajamos sobre el área "menos 2mm" por lado.
-  const _m = 0.2*pxPerCm;
+  // En etiquetas de menos de 1 cm de alto (stickers chicos de 3 × 0,5 cm) un margen fijo
+  // de 2 mm deja casi sin lugar al texto: ahí el margen pasa a ser el 12% del alto.
+  const _hCm = o.h / pxPerCm;
+  const _m = (_hCm < 1 ? Math.min(0.2, _hCm*0.12) : 0.2) * pxPerCm;
   const x = o.x + _m, y = o.y + _m, w = Math.max(1, o.w - 2*_m), h = Math.max(1, o.h - 2*_m);
   const { lines, cs } = labelLayout(text);
   const sp = fontSpec(font, cs);
@@ -1440,22 +1443,23 @@ const BORDER_COLORS = [
   { hex:'#AB47BC', label:'Violeta' },
   { hex:'#FF7043', label:'Naranja' },
 ];
+// El texto de los botones de color va en negro: es como se imprime (texto siempre negro).
 const PULSERA_COLORS = [
-  { hex:'#FF6F00', label:'Naranja', textColor:'#fff' },
-  { hex:'#FDD835', label:'Amarillo', textColor:'#1A1A1A' },
-  { hex:'#7CB342', label:'Verde', textColor:'#fff' },
-  { hex:'#EC008C', label:'Fucsia', textColor:'#fff' },
+  { hex:'#FF6F00', label:'Naranja', textColor:'#000000' },
+  { hex:'#FDD835', label:'Amarillo', textColor:'#000000' },
+  { hex:'#7CB342', label:'Verde', textColor:'#000000' },
+  { hex:'#EC008C', label:'Fucsia', textColor:'#000000' },
 ];
 const CINTA_COLORS = [
-  { hex:'#FFFFFF', label:'Blanco',   textColor:'#1A1A1A' },
-  { hex:'#C9A0DC', label:'Lila',     textColor:'#fff' },
-  { hex:'#F49CB6', label:'Rosa',     textColor:'#fff' },
-  { hex:'#A5D66E', label:'Verde',    textColor:'#1A1A1A' },
-  { hex:'#7FCDEE', label:'Celeste',  textColor:'#1A1A1A' },
-  { hex:'#F4D35E', label:'Amarillo', textColor:'#1A1A1A' },
+  { hex:'#FFFFFF', label:'Blanco',   textColor:'#000000' },
+  { hex:'#C9A0DC', label:'Lila',     textColor:'#000000' },
+  { hex:'#F49CB6', label:'Rosa',     textColor:'#000000' },
+  { hex:'#A5D66E', label:'Verde',    textColor:'#000000' },
+  { hex:'#7FCDEE', label:'Celeste',  textColor:'#000000' },
+  { hex:'#F4D35E', label:'Amarillo', textColor:'#000000' },
 ];
 
-let state = { productIdx:0, text:'', font:'Noteworthy', textColor:'#000000', borderColor:'#00AEEF', pulseraColor:'#EC008C', pulseraTextColor:'#fff', cintaColor:'#FFFFFF', icon:'', iconSrc:null, position:'left', align:'center', qty:1 };
+let state = { productIdx:0, text:'', font:'Noteworthy', textColor:'#000000', borderColor:'#00AEEF', pulseraColor:'#EC008C', pulseraTextColor:'#000000', cintaColor:'#FFFFFF', icon:'', iconSrc:null, position:'left', align:'center', qty:1 };
 function setAlign(a){ state.align=a; renderAlignRow(); updatePreview(); }
 function renderAlignRow(){ document.querySelectorAll('.align-btn').forEach(b=>b.classList.toggle('active', b.dataset.al===state.align)); }
 // El dibujito solo está disponible en falletina BLANCA; en pastel es solo texto. Pulsera no lleva dibujito.
