@@ -186,7 +186,7 @@ function renderCatalog() {
       <div class="cbody">
         <span class="chip">${chipOf(p)}</span>
         <h3>${esc(p.name)}</h3>
-        <p>${esc(p.notes || p.size_description || '')}</p>
+        <p>${esc(p.description || p.notes || p.size_description || '')}</p>
         <div class="crow"><strong>${p.options.editor === 'tee' ? '<small class="desde">desde</small> ' + money(teeFromPrice(p)) : money(p.price)}</strong><span class="cta">Diseñar ✎</span></div>
       </div>
     </a>`).join('');
@@ -216,6 +216,8 @@ async function generateThumbs() {
   for (const p of PRODUCTS) {
     const box = $(`[data-thumb="${p.slug}"]`);
     if (!box) continue;
+    // Foto cargada desde el panel: tiene prioridad sobre la vista 3D/2D generada.
+    if (p.image_url) { box.innerHTML = `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" style="width:100%;height:100%;object-fit:cover">`; continue; }
     if (!thumbCache[p.slug] && p.options.editor === 'tee') {
       try { thumbCache[p.slug] = await sampleTeeThumb(p); } catch (e) { console.warn('thumb tee', e); }
     }

@@ -210,7 +210,7 @@ function setFavicon(){
 }
 
 function cardHTML(p,i){
-  const img = `/assets/${esc(slug)}/${esc(p.slug)}.jpg`;
+  const img = p.image_url ? esc(p.image_url) : `/assets/${esc(slug)}/${esc(p.slug)}.jpg`;   // foto del panel o asset fijo
   const ph = (SITECFG[slug] && SITECFG[slug].placeholder) || BOTTLE_SVG;
   const sizes = productSizes(p);
   return `<div class="card" data-cat="${esc(p.category||'')}" data-sizes="${esc(sizes.join(','))}" onclick="openCust(${i})">
@@ -355,6 +355,7 @@ function initHero(){
 let custIdx=null, custQty=1;
 function openCust(i){ custIdx=i; custQty=1; const p=PRODUCTS[i];
   $('custSheet').innerHTML=`<h3>${esc(p.name)}</h3><p class="muted" style="margin-top:2px">${money(p.price)}${p.size_description?' · '+esc(p.size_description):''}</p>
+    ${p.description?`<p style="font-size:14px;line-height:1.5;margin-top:8px">${esc(p.description)}</p>`:''}
     ${p.notes?`<p style="font-size:13px;color:var(--mut);line-height:1.5;margin-top:8px">${esc(p.notes)}</p>`:''}
     <label>Cantidad</label>
     <div class="qty"><button onclick="chQty(-1)">−</button><strong id="qv">1</strong><button onclick="chQty(1)">+</button></div>

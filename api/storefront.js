@@ -35,12 +35,24 @@ module.exports = async function handler(req, res) {
       // ?category=Regalos → solo esa categoría (lo usa regalos.atumaneragraf.com)
       const cat = cleanString(req.query.category, 60);
       if (cat) q = q.eq('category', cat);
+      if (cols.includes('sort_order')) q = q.order('sort_order', { ascending: true });
       return q.order('price', { ascending: true });
     };
-    // `options` (config del editor de regalos) solo existe tras la migración regalos_fase1.
-    let { data: products, error: pErr } = await productsQuery(baseCols + ', options');
+    // Columnas opcionales según las migraciones aplicadas (se prueba de la más nueva a la más vieja):
+    //   catalogo_autogestion → image_url, description, sort_order · regalos_fase1 → options
+    let { data: products, error: pErr } = await productsQuery(baseCols + ', options, image_url, description, sort_order');
+    if (pErr && pErr.code === '42703') ({ data: products, error: pErr } = await productsQuery(baseCols + ', options'));
     if (pErr && pErr.code === '42703') ({ data: products, error: pErr } = await productsQuery(baseCols));
     if (pErr) throw pErr;
+
+    // Portada (imágenes del carrusel) y productos desactivados desde el panel:
+    // las tiendas con catálogo propio en el código (etiquetas) los ocultan.
+    let hero = [];
+    const { data: st, error: stErr } = await supabase.from('storefront_settings').select('hero').eq('tenant_id', tenant.id).maybeSingle();
+    if (stErr && stErr.code !== '42P01') console.error('storefront settings:', stErr.message);
+    if (st && Array.isArray(st.hero)) hero = st.hero.filter(h => h && typeof h.url === 'string').slice(0, 12);
+    const { data: off } = await supabase.from('products').select('slug').eq('tenant_id', tenant.id).eq('active', false);
+    const hidden = (off || []).map(r => r.slug);
 
     // Matriz de precios y add-ons (migración product_price_matrix / product_addons).
     // Si las tablas todavía no existen (42P01) la tienda sigue igual que antes.
@@ -79,6 +91,8 @@ module.exports = async function handler(req, res) {
         default_shipping_cost: tenant.default_shipping_cost || 0,
       },
       products: products || [],
+      hero,
+      hidden,
     });
   } catch (e) {
     console.error('storefront error:', e);

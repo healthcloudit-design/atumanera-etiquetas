@@ -712,7 +712,7 @@ footer svg{width:18px;height:18px}
     var tag = /\bUV\b/.test(p.name) ? 'UV' : /\bECO\b/.test(p.name) ? 'ECO' : '';
     return '<button type="button" class="pcard ' + meta.accent + '" data-i="' + i + '">' +
       '<span class="pimg">' + (tag ? '<span class="ptag">' + tag + '</span>' : '') + art(p) +
-        '<img src="/assets/atumanera/impresiones/' + encodeURIComponent(p.slug) + '.jpg" alt="" loading="lazy" onerror="this.remove()"></span>' +
+        '<img src="' + (p.image_url ? esc(p.image_url) : '/assets/atumanera/impresiones/' + encodeURIComponent(p.slug) + '.jpg') + '" alt="" loading="lazy" onerror="this.remove()"></span>' +
       '<span class="pbody">' +
         '<span class="pkick">' + esc(p.category) + '</span>' +
         '<span class="pname">' + esc(TITLES[p.slug] || p.name) + '</span>' +
@@ -760,7 +760,7 @@ footer svg{width:18px;height:18px}
     $('viewProduct').className = 'hidden ' + meta.accent;
     $('pCat').textContent = p.category;
     $('pTitle').textContent = TITLES[p.slug] || p.name;
-    $('pInfo').textContent = [p.material, p.size_description, p.elaboration_days ? 'Entrega en ' + p.elaboration_days : null].filter(Boolean).join(' · ');
+    $('pInfo').textContent = (p.description ? p.description + ' — ' : '') + [p.material, p.size_description, p.elaboration_days ? 'Entrega en ' + p.elaboration_days : null].filter(Boolean).join(' · ');
 
     var h = '<div class="step-hd"><span class="num">1</span><h2>Elegí tu impresión</h2></div>' +
       '<p class="flabel">' + esc(GROUP_LABEL[group] || 'Opción') + '</p><div class="chips" id="pOpts">' +
