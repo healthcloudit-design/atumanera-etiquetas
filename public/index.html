@@ -1068,6 +1068,7 @@ function openSku(i) {
   state.sku = CATALOG[i];
   showPage('editor');
   switchProduct(state.sku.type);
+  setProductLink(state.sku.slug);
 }
 
 // Mockup foto real por producto. `region` = zona de impresión (fracciones de la
@@ -1882,12 +1883,39 @@ function showPage(name) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
   window.scrollTo(0,0);
+  if (name !== 'editor') setProductLink(null);
 }
 
 function openEditor(prodIdx) {
   state.sku = null;
   showPage('editor');
   switchProduct(prodIdx);
+  setProductLink(PRODUCTS[prodIdx] && PRODUCTS[prodIdx].slug);
+}
+
+// ── Links directos por producto: /?p=<slug> abre ese producto en el diseñador ──
+// Sirve el slug de cualquier producto (termo-32, pulseras-fluor, coser-100-logo…)
+// y estos atajos por tipo de etiqueta:
+const PRODUCT_LINK_ALIASES = { coser:'cintas-falletina', falletina:'cintas-falletina', termo:'termo-32', termoadhesivas:'termo-32',
+  termo49:'termo-49', pulseras:'pulseras-fluor', pulsera:'pulseras-fluor', stickers:'stickers-vinilo', vinilo:'stickers-vinilo' };
+function setProductLink(slug) {
+  try {
+    const u = new URL(location.href);
+    if (slug) u.searchParams.set('p', slug); else u.searchParams.delete('p');
+    if (u.href !== location.href) history.replaceState(null, '', u.pathname + u.search + u.hash);
+  } catch (e) {}
+}
+function openProductLink() {
+  let slug = '';
+  try { slug = (new URLSearchParams(location.search).get('p') || '').toLowerCase().trim(); } catch (e) {}
+  if (!slug) return false;
+  slug = PRODUCT_LINK_ALIASES[slug] || slug;
+  const ci = CATALOG.findIndex(c => c.slug === slug);
+  if (ci >= 0) { openSku(ci); return true; }
+  const pi = PRODUCTS.findIndex(p => p.slug === slug || p.id === slug);
+  if (pi >= 0) { openEditor(pi); return true; }
+  setProductLink(null);   // link viejo o producto oculto: queda en el inicio
+  return false;
 }
 
 /* ============================================================
@@ -2321,6 +2349,7 @@ function resetTimer() {
 resetTimer();
 
 init();
+openProductLink();
 syncCatalog();
 
 // ── Catálogo y portada editables desde el panel ───────────────────────────────
@@ -2350,6 +2379,15 @@ async function syncCatalog() {
   buildProdCards();
   document.querySelectorAll('#prodTabs .pt-price').forEach((el, i) => { if (PRODUCTS[i]) el.textContent = '$' + PRODUCTS[i].price.toLocaleString('es-AR'); });
   if (typeof updatePreview === 'function') { try { updatePreview(); } catch (e) {} }
+  // Si se entró por link directo, el producto ya está abierto: se refresca su precio
+  // (o se vuelve al inicio si quedó oculto desde el panel).
+  if (state.sku && !CATALOG.includes(state.sku)) { state.sku = null; showPage('home'); }
+  else if (document.getElementById('page-editor').classList.contains('active')) {
+    const q = state.qty || 1;
+    const b = document.getElementById('priceBase2'), t = document.getElementById('priceTotal2');
+    if (b) b.textContent = curPrice().toLocaleString('es-AR');
+    if (t) t.textContent = (q * curPrice()).toLocaleString('es-AR');
+  }
   const hero = Array.isArray(d.hero) ? d.hero.filter(h => h && typeof h.url === 'string' && (/^https:\/\//i.test(h.url) || h.url.startsWith('/'))) : [];
   if (hero.length) {
     const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
