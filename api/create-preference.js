@@ -109,7 +109,9 @@ module.exports = async function handler(req, res) {
         buyer_email: buyerEmail,
         buyer_phone: buyerPhone,
         shipping_method: shippingMethod,
-        shipping_address: (shippingMethod === 'andreani' || shippingMethod === 'moto') ? cleanString(shipping.address, 180) : null,
+        // Retiro: si la tienda ofrece sedes (ej. dojos de GOA), se guarda la sede elegida.
+        shipping_address: (shippingMethod === 'andreani' || shippingMethod === 'moto') ? cleanString(shipping.address, 180)
+          : (cleanString(shipping.pickup, 180) || null),
         shipping_city: shippingMethod === 'moto' ? motoLocality : (shippingMethod === 'andreani' ? cleanString(shipping.city, 80) : null),
         shipping_zip: shippingMethod === 'andreani' ? shippingZip : null,
         shipping_province: shippingMethod === 'moto' ? 'Buenos Aires' : (shippingMethod === 'andreani' ? cleanString(shipping.province, 80) : null),

@@ -134,7 +134,18 @@ const SITECFG = {
     theme: 'dark',          // carbón + rojo GOA (secondary_color del tenant)
     filters: true,          // filtro por categoría y talle
     strictSizes: true,
-    vars: { '--pill-on-fg':'#ffffff' },   // texto blanco sobre el rojo      // el filtro usa solo los talles comprables ("Talles: ...")
+    vars: { '--pill-on-fg':'#ffffff' },   // texto blanco sobre el rojo
+    // Retiro sin cargo: el comprador elige la sede (fuente: mmagoa.com/#dojos)
+    pickupLabel: 'Retiro en el dojo (sin cargo)',
+    shipLabel: 'Envío por Andreani (a domicilio)',
+    pickup: [
+      { name:'Dojo GOA Liniers (CABA)', addr:'Madero 218' },
+      { name:'Dojo GOA Chacarita (CABA)', addr:'Av. Forest 427' },
+      { name:'Dojo GOA Béccar', addr:'Av. Centenario 1828' },
+      { name:'Dojo GOA Pacheco', addr:'Av. Hipólito Yrigoyen 746' },
+      { name:'Dojo GOA Paso del Rey', addr:'Bartolomé Mitre 455' },
+    ],
+    pickupHours: 'Lunes a viernes de 9 a 22 hs · Sábados de 10 a 13 hs',      // el filtro usa solo los talles comprables ("Talles: ...")
     placeholder: HANGER_SVG,
     topbar: '<b>MERCH OFICIAL GOA</b> · Pagá con Mercado Pago',
     topLinks: [],           // sin links muertos hasta tener WhatsApp/IG de GOA
@@ -434,7 +445,12 @@ function openCheckout(){
     <label>Email</label><input id="bEmail" type="email">
     <label>Teléfono</label><input id="bPhone">
     <label>Entrega</label>
-    <select id="shipMethod" onchange="toggleShip()"><option value="retiro">Retiro / a coordinar</option><option value="andreani">Envío Andreani</option></select>
+    <select id="shipMethod" onchange="toggleShip()"><option value="retiro">${esc(cfgNow().pickupLabel||'Retiro / a coordinar')}</option><option value="andreani">${esc(cfgNow().shipLabel||'Envío Andreani')}</option></select>
+    ${(cfgNow().pickup||[]).length?`<div id="pickupFields">
+      <label>Sede de retiro</label>
+      <select id="pickupSede"><option value="">Elegí la sede…</option>${cfgNow().pickup.map((s,k)=>`<option value="${k}">${esc(s.name)} — ${esc(s.addr)}</option>`).join('')}</select>
+      ${cfgNow().pickupHours?`<p class="muted" style="font-size:12.5px;margin-top:6px">${esc(cfgNow().pickupHours)}</p>`:''}
+    </div>`:''}
     <div id="shipFields" style="display:none">
       <div class="row2"><div><label>Código postal</label><input id="shipZip" maxlength="4"></div><div><label>Provincia</label><input id="shipProv"></div></div>
       <label>Dirección</label><input id="shipAddr"><label>Ciudad</label><input id="shipCity">
@@ -446,7 +462,8 @@ function openCheckout(){
   $('checkoutModal').classList.add('show');
 }
 function rmItem(i){ cart.splice(i,1); updateCart(); if(!cart.length){closeModal('checkoutModal');} else openCheckout(); }
-function toggleShip(){ $('shipFields').style.display=$('shipMethod').value==='andreani'?'block':'none'; }
+function cfgNow(){ return SITECFG[slug]||{}; }
+function toggleShip(){ const a=$('shipMethod').value==='andreani'; $('shipFields').style.display=a?'block':'none'; const pf=$('pickupFields'); if(pf) pf.style.display=a?'none':'block'; }
 
 async function pay(){
   const err=$('coErr'); err.textContent='';
@@ -454,6 +471,11 @@ async function pay(){
   const buyer={ name:($('bName').value||'').trim(), email:($('bEmail').value||'').trim(), phone:($('bPhone').value||'').trim() };
   if(!buyer.name||!buyer.email){ err.textContent='Completá nombre y email.'; return; }
   const shipping={ method };
+  const sedes=cfgNow().pickup||[];
+  if(method==='retiro' && sedes.length){
+    const k=$('pickupSede').value; if(k===''){ err.textContent='Elegí la sede donde vas a retirar.'; return; }
+    const s=sedes[+k]; shipping.pickup=`${s.name} — ${s.addr}`;
+  }
   if(method==='andreani'){ shipping.zip=($('shipZip').value||'').trim(); shipping.province=($('shipProv').value||'').trim(); shipping.address=($('shipAddr').value||'').trim(); shipping.city=($('shipCity').value||'').trim();
     if(!/^\d{4}$/.test(shipping.zip)){ err.textContent='Ingresá un código postal válido (4 dígitos).'; return; } }
   const cartItems=cart.map(it=>({ productSlug:it.productSlug, text:it.text, qty:it.qty, ...(it.size?{variant:{size:it.size}}:{}) }));
